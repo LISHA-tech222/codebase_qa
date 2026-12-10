@@ -628,7 +628,21 @@ Example response:
 
 *Changed 2026-12-10: ~~the caller chose `repo_id`~~. The server now derives it from the URL (`owner/name`, lowercased), so the same repository always gets the same id. Stored file paths are relative to the repository root, and re-ingesting updates rows in place. Symbols that moved or were removed keep their old rows.*
 
+### `GET /repos` *(added 2026-12-10)*
+
+Lists every ingested repository, most recent first. The web page fills its repository dropdown from this, and Ask stays disabled until one is selected. It has no authentication, so anyone can see every stored `repo_id`.
+
+```json
+{
+  "repos": [
+    {"repo_id": "username/repository", "chunk_count": 145, "ingested_at": "2026-12-10T10:00:00Z"}
+  ]
+}
+```
+
 ### `POST /ask`
+
+A missing or blank `repo_id` returns **400**.
 
 Request:
 

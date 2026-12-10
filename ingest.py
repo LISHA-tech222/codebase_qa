@@ -92,7 +92,8 @@ async def ingest(repo_root: str, repo_id: str):
                                 docstring = EXCLUDED.docstring,
                                 content = EXCLUDED.content,
                                 is_trivial = EXCLUDED.is_trivial,
-                                embedding = EXCLUDED.embedding
+                                embedding = EXCLUDED.embedding,
+                                created_at = now()
                             RETURNING (xmax = 0) AS was_inserted
                         """),
                         {

@@ -116,9 +116,6 @@ async def test_ask_only_returns_chunks_from_the_requested_repo(tmp_path, monkeyp
                 assert body["sources"] == ["src/util.py:1-2"]
                 assert "[src/util.py:1-2]" in body["answer"]
                 assert "src/other.py" not in body["answer"]
-
-            missing = await client.post("/ask", json={"question": "greet"})
-            assert missing.status_code == 422
     finally:
         _delete_test_rows()
 

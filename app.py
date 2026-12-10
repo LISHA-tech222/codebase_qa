@@ -13,11 +13,11 @@ import tempfile
 import shutil
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from langfuse import observe
 
 from ingest import ingest, repo_id_from_url
-from retrieval import hybrid_search
+from retrieval import hybrid_search, list_repos
 from generate import answer_question
 from embed import embed_query
 
@@ -61,15 +61,24 @@ async def ingest_repo(req: IngestRequest):
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+@app.get("/repos")
+async def repos():
+    """repo_id, chunk_count and ingested_at (last ingest) for each repository."""
+    return {"repos": await list_repos()}
+
+
 class AskRequest(BaseModel):
     question: str
-    repo_id: str = Field(min_length=1)  # as returned by /ingest
+    repo_id: str | None = None  # required; as returned by /ingest and /repos
     top_k: int = 5
     provider: str = "groq"  # "groq", "bedrock", or "azure"
 
 @app.post("/ask")
 @observe()
 async def ask(req: AskRequest):
+    if not req.repo_id or not req.repo_id.strip():
+        raise HTTPException(400, "repo_id is required. Pick one from GET /repos.")
+
     query_embedding = embed_query(req.question)
     results = await hybrid_search(
         req.question, query_embedding, repo_id=req.repo_id, top_k=req.top_k

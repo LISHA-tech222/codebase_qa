@@ -113,6 +113,14 @@
             cursor: not-allowed;
         }
 
+        #repo {
+            width: 100%;
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 8px;
+            font: inherit;
+        }
+
         .ask-row {
             display: flex;
             flex-direction: column;
@@ -277,12 +285,16 @@
 
         <div class="ask-row">
 
+            <select id="repo" aria-label="Repository to ask about">
+                <option value="">Loading repositories...</option>
+            </select>
+
             <textarea
                 id="question"
                 placeholder="Example: What does this codebase do?"
             ></textarea>
 
-            <button id="askBtn">
+            <button id="askBtn" disabled>
                 Ask Question
             </button>
 
@@ -343,9 +355,53 @@ function showStatus(element, message, type) {
 }
 
 
-// The id /ingest returned; /ask only searches that repository.
+// The repository /ask searches. Remembered between visits.
 let currentRepoId = "";
 try { currentRepoId = localStorage.getItem("repoId") || ""; } catch (e) {}
+const repoSelect = document.getElementById("repo");
+let asking = false;
+
+
+function rememberRepo(repoId) {
+    currentRepoId = repoId;
+    try { localStorage.setItem("repoId", repoId); } catch (e) {}
+}
+
+
+function updateAskButton() {
+    askBtn.disabled = asking || !repoSelect.value;
+}
+
+
+// Fill the dropdown from GET /repos and select selectedId if it is there.
+async function loadRepos(selectedId) {
+    let repos = [];
+    let placeholder = "Select a repository";
+
+    try {
+        const response = await fetch("/repos");
+        if (!response.ok) throw new Error();
+        repos = (await response.json()).repos;
+        if (!repos.length) placeholder = "No repositories yet - ingest one first";
+    } catch (error) {
+        placeholder = "Could not load repositories - reload the page";
+    }
+
+    repoSelect.replaceChildren(new Option(placeholder, ""));
+    repos.forEach(repo => {
+        repoSelect.add(new Option(`${repo.repo_id} (${repo.chunk_count} chunks)`, repo.repo_id));
+    });
+    repoSelect.value = repos.some(repo => repo.repo_id === selectedId) ? selectedId : "";
+    updateAskButton();
+}
+
+
+repoSelect.addEventListener("change", () => {
+    rememberRepo(repoSelect.value);
+    updateAskButton();
+});
+
+loadRepos(currentRepoId);
 
 
 function repoIdFromUrl(url) {
@@ -435,8 +491,8 @@ ingestBtn.addEventListener("click", async () => {
 
         }
 
-        currentRepoId = data.repo_id;
-        try { localStorage.setItem("repoId", currentRepoId); } catch (e) {}
+        rememberRepo(data.repo_id);
+        await loadRepos(data.repo_id);
         showStatus(
             ingestStatus,
             `Repository "${data.repo_id}" ingested successfully.`,
@@ -473,12 +529,13 @@ askBtn.addEventListener("click", async () => {
         return;
     }
 
-    if (!currentRepoId) {
-        alert("Please ingest a repository first.");
+    const repoId = repoSelect.value;
+    if (!repoId) {
         return;
     }
 
-    askBtn.disabled = true;
+    asking = true;
+    updateAskButton();
 
     askLoading.classList.add("show");
 
@@ -496,7 +553,7 @@ askBtn.addEventListener("click", async () => {
 
             body: JSON.stringify({
                 question: text,
-                repo_id: currentRepoId,
+                repo_id: repoId,
                 top_k: 5
             })
 
@@ -555,7 +612,8 @@ askBtn.addEventListener("click", async () => {
 
     } finally {
 
-        askBtn.disabled = false;
+        asking = false;
+        updateAskButton();
 
         askLoading.classList.remove("show");
 

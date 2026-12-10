@@ -940,6 +940,17 @@ Format: what broke → what I assumed was wrong → what was actually wrong → 
       container and matched live (row counts and content checksums for all 6
       tables, same 12 indexes). No rows have been deleted from Neon
 
+51. **The page had no way to choose which repository to ask about** (2026-12-10)
+    → since #49 `/ask` needs a `repo_id`, but the page only used the one saved
+      from the last ingest in that browser
+    → added `GET /repos` (`repo_id`, `chunk_count`, `ingested_at`), a repository
+      dropdown that defaults to the one just ingested, and an Ask button that
+      stays disabled until one is selected
+    → `/ask` without a `repo_id` now returns 400 (was 422)
+    → re-ingest now refreshes `created_at`, so `ingested_at` means last ingest
+    → `/repos` is unauthenticated and lists old rows too, including the ones
+      holding local temp paths, until they are deleted
+
 ## Design decision -- documentation update convention (README + master record)
 
 - **Superseded statements are struck through and annotated, never deleted.**

@@ -126,6 +126,20 @@ def _rrf_merge(*ranked_id_lists) -> list[int]:
         key=lambda cid: (-scores[cid], -appearances[cid], best_rank[cid], cid),
     )
 
+async def list_repos() -> list[dict]:
+    """Every repository with stored chunks, most recently ingested first."""
+    async with async_session() as session:
+        result = await session.execute(
+            text("""
+                SELECT repo_id, count(*) AS chunk_count, max(created_at) AS ingested_at
+                FROM chunks
+                GROUP BY repo_id
+                ORDER BY ingested_at DESC, repo_id
+            """)
+        )
+        return [dict(row) for row in result.mappings().all()]
+
+
 @observe(as_type="retriever")
 async def hybrid_search(query: str, query_embedding: list[float], repo_id: str | None = None, top_k: int = 10):
     """
