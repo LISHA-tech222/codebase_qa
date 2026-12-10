@@ -686,6 +686,8 @@ DOTENV_NO_OVERRIDE=1 DATABASE_URL=$TEST_DATABASE_URL alembic upgrade head
 EMBEDDINGS_PROVIDER=stub pytest tests/ -v
 ```
 
+Tests switch Langfuse tracing off (`LANGFUSE_TRACING_ENABLED=false`), so they send nothing even when `.env` holds real keys.
+
 CI runs the tests against a separate PostgreSQL/pgvector service.
 
 The workflow:

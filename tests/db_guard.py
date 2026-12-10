@@ -48,5 +48,7 @@ def use_test_database() -> None:
     os.environ["DATABASE_URL"] = url
     os.environ["PSYCOPG_DB_URL"] = url
     os.environ["DOTENV_NO_OVERRIDE"] = "1"
+    # .env holds real Langfuse keys: without this, test runs send traces there.
+    os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
     # libpq would use this instead of resolving the host in the URL.
     os.environ.pop("PGHOSTADDR", None)

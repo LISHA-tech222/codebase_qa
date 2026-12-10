@@ -138,6 +138,8 @@ def _mcp_server_connection() -> dict:
         env["EMBEDDINGS_PROVIDER"] = os.environ["EMBEDDINGS_PROVIDER"]
     if "DOTENV_NO_OVERRIDE" in os.environ:  # set by the tests, see tests/conftest.py
         env["DOTENV_NO_OVERRIDE"] = os.environ["DOTENV_NO_OVERRIDE"]
+    if "LANGFUSE_TRACING_ENABLED" in os.environ:  # the subprocess traces too
+        env["LANGFUSE_TRACING_ENABLED"] = os.environ["LANGFUSE_TRACING_ENABLED"]
     return {
         "transport": "stdio",
         "command": sys.executable,

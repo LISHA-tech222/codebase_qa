@@ -39,3 +39,12 @@ def test_the_application_is_pointed_at_the_local_test_database():
 
     assert any(host in ASYNC_DB_URL for host in LOCAL_HOSTS)
     assert os.environ["DATABASE_URL"] == os.environ["PSYCOPG_DB_URL"]
+
+
+def test_tracing_is_off_here_and_in_the_mcp_subprocess():
+    from langfuse import get_client
+
+    from graph import _mcp_server_connection
+
+    assert not get_client()._tracing_enabled
+    assert _mcp_server_connection()["env"]["LANGFUSE_TRACING_ENABLED"] == "false"

@@ -971,6 +971,14 @@ Format: what broke → what I assumed was wrong → what was actually wrong → 
     → test: `tests/test_ask_scoping_e2e.py` (HTTP `/ask` and the MCP tool). The
       page behaviour was checked by hand in Chrome; there is no JavaScript test
 
+53. **Local test runs sent traces to the real Langfuse project** (2026-12-10)
+    → `.env` holds the Langfuse keys, and pytest loaded them like the app does,
+      so test traffic appeared next to real `/ask` traces
+    → fixed: `tests/db_guard.py` sets `LANGFUSE_TRACING_ENABLED=false`, and
+      `graph.py` forwards it to the MCP server subprocess, which would otherwise
+      read the keys from `.env` itself
+    → test: `tests/test_db_guard.py`. Traces already sent were not removed
+
 ## Design decision -- documentation update convention (README + master record)
 
 - **Superseded statements are struck through and annotated, never deleted.**
