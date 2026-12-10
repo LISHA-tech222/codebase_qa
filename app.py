@@ -4,6 +4,7 @@ pipeline. This is what Render actually runs — without this, there's
 nothing for Render to bind to a port and serve.
 """
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
 
@@ -20,8 +21,10 @@ from ingest import ingest, repo_id_from_url
 from retrieval import hybrid_search, list_repos
 from generate import answer_question
 from embed import embed_query
+from validate_citations import order_sources
 
 app = FastAPI(title="Codebase Q&A Assistant")
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -89,6 +92,7 @@ async def ask(req: AskRequest):
             "repo_id": req.repo_id,
             "answer": "No relevant code found for that question.",
             "sources": [],
+            "cited_count": 0,
         }
 
     chunks = [
@@ -106,10 +110,12 @@ async def ask(req: AskRequest):
     answer = await answer_question(
         req.question, chunks, provider=req.provider, repo_id=req.repo_id
     )
+    sources, cited_count = order_sources(answer, chunks)
     return {
         "repo_id": req.repo_id,  # the page labels the answer with this
         "answer": answer,
-        "sources": [f"{c['file_path']}:{c['start_line']}-{c['end_line']}" for c in chunks],
+        "sources": sources,  # the first cited_count are the ones the answer cites
+        "cited_count": cited_count,
     }
 
 

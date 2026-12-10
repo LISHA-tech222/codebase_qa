@@ -979,6 +979,20 @@ Format: what broke → what I assumed was wrong → what was actually wrong → 
       read the keys from `.env` itself
     → test: `tests/test_db_guard.py`. Traces already sent were not removed
 
+54. **Answers listed retrieved chunks as "Sources" even when none supported them**
+    (2026-12-10)
+    → a "the snippets do not contain this" answer still showed a Sources list;
+      backticks, asterisks and raw `[file:1-27]` tags were shown literally
+    → fixed: `/ask` orders `sources` (cited first, test files last) and returns
+      `cited_count`; `static/answer.js` escapes the answer, formats code and
+      bold, turns citations into numbered links, and labels an uncited list
+    → also: `ci_repo_a`-`d` and `test_repo` rows are now deleted after every
+      test, passed or failed
+    → test: `tests/test_source_order.py`, `tests/test_answer_rendering.py`
+      (runs the script in Node). No automated test loads the page itself
+    → limit: "not cited" means no matching citation tag, which is not the same
+      as the model saying it found nothing
+
 ## Design decision -- documentation update convention (README + master record)
 
 - **Superseded statements are struck through and annotated, never deleted.**

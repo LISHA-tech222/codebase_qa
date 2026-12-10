@@ -178,6 +178,56 @@
             color: #374151;
         }
 
+        .source:target {
+            background: #dbeafe;
+        }
+
+        .source.uncited {
+            color: #9ca3af;
+        }
+
+        .uncited-label {
+            margin: 10px 0 2px;
+            color: #9ca3af;
+            font-size: 12px;
+        }
+
+        .answer code,
+        .answer pre {
+            background: #f3f4f6;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .answer code {
+            padding: 1px 5px;
+        }
+
+        .answer pre {
+            padding: 10px 12px;
+            overflow-x: auto;
+        }
+
+        .answer pre code {
+            padding: 0;
+        }
+
+        .cite {
+            display: inline-block;
+            min-width: 16px;
+            margin: 0 1px;
+            padding: 0 4px;
+            border-radius: 8px;
+            background: #e8f0fe;
+            color: #2563eb;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 16px;
+            text-align: center;
+            text-decoration: none;
+            vertical-align: super;
+        }
+
         .empty {
             color: #9ca3af;
             font-size: 14px;
@@ -318,7 +368,7 @@
 
         <div class="sources">
 
-            <div class="section-title">Sources</div>
+            <div id="sourcesTitle" class="section-title">Sources</div>
 
             <div id="sources"></div>
 
@@ -332,6 +382,7 @@
 
 </div>
 
+<script src="/static/answer.js"></script>
 <script>
 
 const repoUrl = document.getElementById("repoUrl");
@@ -586,35 +637,13 @@ askBtn.addEventListener("click", async () => {
 
         document.getElementById("answerRepo").textContent = "Repository: " + data.repo_id;
 
-        answer.textContent = data.answer || "No answer generated.";
+        const list = data.sources || [];
+        const cited = data.cited_count || 0;
+        const rendered = renderSources(list, cited);
 
-        sources.innerHTML = "";
-
-        if (data.sources && data.sources.length > 0) {
-
-            data.sources.forEach(source => {
-
-                const item = document.createElement("span");
-
-                item.className = "source";
-
-                item.textContent = source;
-
-                sources.appendChild(item);
-
-            });
-
-        } else {
-
-            const empty = document.createElement("div");
-
-            empty.className = "empty";
-
-            empty.textContent = "No sources returned.";
-
-            sources.appendChild(empty);
-
-        }
+        answer.innerHTML = renderAnswer(data.answer || "No answer generated.", list, cited);
+        document.getElementById("sourcesTitle").textContent = rendered.title;
+        sources.innerHTML = rendered.html;
 
         answerCard.style.display = "block";
 
@@ -624,6 +653,7 @@ askBtn.addEventListener("click", async () => {
         answer.textContent =
             error.message || "Something went wrong.";
 
+        document.getElementById("sourcesTitle").textContent = "Sources";
         sources.innerHTML = "";
 
         answerCard.style.display = "block";

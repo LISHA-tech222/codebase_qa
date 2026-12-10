@@ -32,13 +32,16 @@ except UnsafeTestDatabase as e:
     pytest.exit(str(e), returncode=4)
 
 
-@pytest.fixture(scope="session", autouse=True)
-def setup_test_database():
+@pytest.fixture(autouse=True)
+def remove_committed_test_rows():
+    """
+    Runs after every test, passed or failed. It is set up before db_conn, so it
+    is torn down after db_conn has rolled back and released its locks.
+    """
     yield
-    # cleanup: remove any rows tests created, so they don't pollute real data
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
     cur = conn.cursor()
-    cur.execute("DELETE FROM chunks WHERE repo_id = 'test_repo'")
+    cur.execute("DELETE FROM chunks WHERE repo_id = 'test_repo' OR repo_id LIKE 'ci_repo_%'")
     conn.commit()
     cur.close()
     conn.close()

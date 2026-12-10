@@ -40,6 +40,32 @@ def validate_citations(answer: str, retrieved_chunks: list[dict]) -> dict:
     }
 
 
+def is_test_file(file_path: str) -> bool:
+    *folders, name = file_path.replace("\\", "/").split("/")
+    return (
+        any(folder in ("test", "tests", "__tests__") for folder in folders)
+        or name == "conftest.py"
+        or name.startswith("test_")
+        or name.endswith("_test.py")
+        or ".test." in name
+        or ".spec." in name
+    )
+
+
+def order_sources(answer: str, retrieved_chunks: list[dict]) -> tuple[list[str], int]:
+    """
+    Labels of the retrieved chunks, and how many of them the answer cites.
+    Cited ones come first, in the order the answer first cites them. The rest
+    keep their retrieval order, with test files last.
+    """
+    chunks = {
+        (c["file_path"], c["start_line"], c["end_line"]): None for c in retrieved_chunks
+    }  # a dict, to drop repeats and keep the order
+    cited = [c for c in dict.fromkeys(parse_citations(answer)) if c in chunks]
+    rest = sorted((c for c in chunks if c not in cited), key=lambda c: is_test_file(c[0]))
+    return [f"{path}:{start}-{end}" for path, start, end in cited + rest], len(cited)
+
+
 def strip_invalid_citations(
     answer: str, retrieved_chunks: list[dict], repo_id: str | None = None
 ) -> str:

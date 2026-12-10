@@ -644,6 +644,8 @@ Lists every ingested repository, most recent first. The web page fills its repos
 
 A missing or blank `repo_id` returns **400**. The response includes the `repo_id` it answered for.
 
+`sources` lists every retrieved chunk. The first `cited_count` are the ones the answer cites, in citation order; the rest follow in retrieval order, with test files last. The page (`static/answer.js`) shows citations as numbered links into that list, and calls the list "Retrieved chunks (not cited)" when `cited_count` is 0.
+
 Request:
 
 ```json
@@ -662,7 +664,8 @@ Example response:
   "sources": [
     "config.py:42-67",
     "loader.py:10-31"
-  ]
+  ],
+  "cited_count": 1
 }
 ```
 
