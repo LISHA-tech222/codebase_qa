@@ -13,10 +13,10 @@ import tempfile
 import shutil
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from langfuse import observe
 
-from ingest import ingest
+from ingest import ingest, repo_id_from_url
 from retrieval import hybrid_search
 from generate import answer_question
 from embed import embed_query
@@ -31,11 +31,15 @@ def home():
 
 class IngestRequest(BaseModel):
     repo_url: str
-    repo_id: str
 
 
 @app.post("/ingest")
 async def ingest_repo(req: IngestRequest):
+    try:
+        repo_id = repo_id_from_url(req.repo_url)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
     tmp_dir = tempfile.mkdtemp()
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -51,14 +55,15 @@ async def ingest_repo(req: IngestRequest):
         if proc.returncode != 0:
             raise HTTPException(400, f"git clone failed: {stderr.decode()}")
 
-        await ingest(tmp_dir, req.repo_id)
-        return {"status": "ingested", "repo_id": req.repo_id}
+        await ingest(tmp_dir, repo_id)
+        return {"status": "ingested", "repo_id": repo_id}
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 class AskRequest(BaseModel):
     question: str
+    repo_id: str = Field(min_length=1)  # as returned by /ingest
     top_k: int = 5
     provider: str = "groq"  # "groq", "bedrock", or "azure"
 
@@ -66,7 +71,9 @@ class AskRequest(BaseModel):
 @observe()
 async def ask(req: AskRequest):
     query_embedding = embed_query(req.question)
-    results = await hybrid_search(req.question, query_embedding, top_k=req.top_k)
+    results = await hybrid_search(
+        req.question, query_embedding, repo_id=req.repo_id, top_k=req.top_k
+    )
 
     if not results:
         return {"answer": "No relevant code found for that question.", "sources": []}
@@ -78,11 +85,14 @@ async def ask(req: AskRequest):
             "start_line": r[4],
             "end_line": r[5],
             "content": r[7],
+            "repo_id": r[8],
         }
         for r in results
     ]
 
-    answer = await answer_question(req.question, chunks, provider=req.provider)
+    answer = await answer_question(
+        req.question, chunks, provider=req.provider, repo_id=req.repo_id
+    )
     return {
         "answer": answer,
         "sources": [f"{c['file_path']}:{c['start_line']}-{c['end_line']}" for c in chunks],

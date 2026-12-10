@@ -80,7 +80,9 @@ def format_context(chunks: list[dict]) -> str:
     return "\n\n".join(blocks)
 
 
-async def answer_question(question: str, chunks: list[dict], provider: str = "groq") -> str:
+async def answer_question(
+    question: str, chunks: list[dict], provider: str = "groq", repo_id: str | None = None
+) -> str:
     context = format_context(chunks)
 
     if provider == "groq":
@@ -95,14 +97,14 @@ async def answer_question(question: str, chunks: list[dict], provider: str = "gr
     # Strip any citation the model fabricated that doesn't correspond to
     # a chunk we actually retrieved and gave it — see validate_citations.py
     from validate_citations import strip_invalid_citations
-    return strip_invalid_citations(raw_answer, chunks)
+    return strip_invalid_citations(raw_answer, chunks, repo_id=repo_id)
 
 @observe(as_type="generation")
 async def _answer_groq(question: str, context: str) -> str:
     client = AsyncGroq(api_key=os.environ["GROQ_API_KEY"])
     response = await client.chat.completions.create(
         model=GROQ_MODEL,
-        max_tokens=1000,
+        max_tokens=2000,
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
             {
@@ -131,7 +133,7 @@ def _bedrock_converse_sync(question: str, context: str) -> str:
                 "content": [{"text": f"Retrieved code:\n\n{context}\n\nQuestion: {question}"}],
             }
         ],
-        inferenceConfig={"maxTokens": 1000},
+        inferenceConfig={"maxTokens": 2000},
     )
     return response["output"]["message"]["content"][0]["text"]
 
@@ -155,7 +157,7 @@ async def _answer_azure(question: str, context: str) -> str:
     )
     response = await client.chat.completions.create(
         model=AZURE_OPENAI_DEPLOYMENT,
-        max_tokens=1000,
+        max_tokens=2000,
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
             {

@@ -343,6 +343,11 @@ function showStatus(element, message, type) {
 }
 
 
+// The id /ingest returned; /ask only searches that repository.
+let currentRepoId = "";
+try { currentRepoId = localStorage.getItem("repoId") || ""; } catch (e) {}
+
+
 function repoIdFromUrl(url) {
 
     try {
@@ -415,8 +420,7 @@ ingestBtn.addEventListener("click", async () => {
             },
 
             body: JSON.stringify({
-                repo_url: url,
-                repo_id: repoId
+                repo_url: url
             })
 
         });
@@ -431,6 +435,8 @@ ingestBtn.addEventListener("click", async () => {
 
         }
 
+        currentRepoId = data.repo_id;
+        try { localStorage.setItem("repoId", currentRepoId); } catch (e) {}
         showStatus(
             ingestStatus,
             `Repository "${data.repo_id}" ingested successfully.`,
@@ -467,6 +473,11 @@ askBtn.addEventListener("click", async () => {
         return;
     }
 
+    if (!currentRepoId) {
+        alert("Please ingest a repository first.");
+        return;
+    }
+
     askBtn.disabled = true;
 
     askLoading.classList.add("show");
@@ -485,6 +496,7 @@ askBtn.addEventListener("click", async () => {
 
             body: JSON.stringify({
                 question: text,
+                repo_id: currentRepoId,
                 top_k: 5
             })
 

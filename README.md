@@ -160,7 +160,9 @@ k = 60
 
 ~~Ties in RRF score were broken arbitrarily by dict/argument insertion order.~~ — **updated:** ties are now broken by an explicit, deterministic rule: (1) prefer the chunk appearing in more ranked lists — both exact and semantic agreeing on a chunk outranks either alone, even at equal score; (2) prefer the better (lowest) individual rank; (3) fall back to chunk ID, ascending, as a pure-determinism floor. See [Why RRF tiebreak?](#why-rrf-tiebreak) below.
 
-Retrieval can optionally be scoped to a single repository via `repo_id` (used by the MCP tool); the web UI's `/ask` endpoint leaves it unscoped, searching across all ingested repositories, matching its original behavior.
+~~Retrieval can optionally be scoped to a single repository via `repo_id` (used by the MCP tool); the web UI's `/ask` endpoint leaves it unscoped, searching across all ingested repositories, matching its original behavior.~~
+
+**Updated 2026-12-10:** `/ask` now **requires** a `repo_id` and searches only that repository. Citations backed by a chunk from any other repository are removed. See `BUGLOG.md` #49.
 
 ### 5. Generation
 
@@ -199,6 +201,7 @@ A citation that does not correspond to retrieved source is removed rather than t
 ```json
 {
   "question": "How does the configuration parser work?",
+  "repo_id": "username/repository",
   "provider": "bedrock"
 }
 ```
@@ -610,8 +613,7 @@ Request:
 
 ```json
 {
-  "repo_url": "https://github.com/username/repository",
-  "repo_id": "my_repo"
+  "repo_url": "https://github.com/username/repository"
 }
 ```
 
@@ -620,9 +622,11 @@ Example response:
 ```json
 {
   "status": "ingested",
-  "repo_id": "my_repo"
+  "repo_id": "username/repository"
 }
 ```
+
+*Changed 2026-12-10: ~~the caller chose `repo_id`~~. The server now derives it from the URL (`owner/name`, lowercased), so the same repository always gets the same id. Stored file paths are relative to the repository root, and re-ingesting updates rows in place. Symbols that moved or were removed keep their old rows.*
 
 ### `POST /ask`
 
@@ -631,6 +635,7 @@ Request:
 ```json
 {
   "question": "How does the configuration parser work?",
+  "repo_id": "username/repository",
   "top_k": 5
 }
 ```
@@ -734,7 +739,7 @@ skipped: 0
 failed: 0
 ```
 
-**Memory limit on the 512 MB free tier (added 2026-12-10):** a later ingestion failed on Render with a memory limit error. Embedding used FastEmbed's default `batch_size=256`, which peaked at 615 MB in a local reproduction. `embed.py` now uses `batch_size=4`, one ONNX thread and no CPU memory arena, which peaked at 368 MB on the same 145 chunks. Measured on Windows; not yet verified on Render. See `BUGLOG.md` #48.
+**Memory limit on the 512 MB free tier (added 2026-12-10):** a later ingestion failed on Render with a memory limit error. Embedding used FastEmbed's default `batch_size=256`, which peaked at 615 MB in a local reproduction. `embed.py` now uses `batch_size=4`, one ONNX thread and no CPU memory arena, which peaked at 368 MB on the same 145 chunks. Memory figures were measured on Windows. ~~Not yet verified on Render~~ — **verified 2026-12-10:** ingesting this repo on the deployed service completed successfully. See `BUGLOG.md` #48.
 
 ### RDS credentials setup defaulted to a paid option
 

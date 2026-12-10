@@ -892,9 +892,37 @@ Format: what broke → what I assumed was wrong → what was actually wrong → 
     → fixed in `embed.py`: `EMBED_BATCH_SIZE = 4`, `threads=1`, no CPU arena.
       Re-measured through the real `embed_chunks()`: **368 MB** peak, similar
       run time, vectors identical to the old settings on a 12-chunk sample
-    → **not yet verified on Render itself** (Linux numbers will differ). Not
+    → ~~not yet verified on Render itself~~ **verified 2026-12-10:** ingesting
+      `codebase_qa` on the deployed service completed successfully (UI success
+      message; peak memory on Render was not recorded). Not
       addressed: `/ingest` still walks every `.py`/`.js` file in the clone, including
       vendored folders, and has no file-size limit
+
+49. **Live answers had missing citations, were cut off, and showed local paths** (2026-12-10)
+    → seen on the deployed app: empty `**` where citations had been, the answer
+      stopping mid-sentence, and Sources listing `/tmp/tmp.../retrieval.py` plus a
+      `C:\Users\...` path from an earlier local eval run
+    → causes: ingestion stored the absolute temp-clone path; `/ask` searched every
+      repository in the database; `max_tokens=1000`. (That the stripped tags were
+      the model shortening the long paths is likely but was not confirmed from
+      raw model output)
+    → fixed: paths stored relative to the repo root; `/ingest` derives a stable
+      `repo_id` (`owner/name`) from the URL; `/ask` requires `repo_id`, passes it
+      to `hybrid_search`, and rejects citations backed only by another repo's
+      chunks; token limit 2000 for all three providers; the web page sends the
+      returned `repo_id`
+    → also changed: with stable paths, re-ingest now hits the unique constraint,
+      so `DO NOTHING` would have kept stale code. It is now `DO UPDATE`. Rows for
+      symbols that moved or were deleted are still left behind
+    → test: `tests/test_repo_scoping.py` ingests two repos with the same filename
+      and function name through the real routes (clone and LLM faked). 45/45
+      tests pass against a disposable pgvector database
+    → found while testing: `tests/conftest.py` loads `.env` with `override=True`,
+      so running DB tests locally writes to (and deletes `test_repo` rows from)
+      whatever `.env` points at. Not changed
+    → rows ingested before this fix still hold temp paths; not yet deleted
+    → the LangGraph agent's citation check is unchanged (its search is already
+      scoped by `repo_id`)
 
 ## Design decision -- documentation update convention (README + master record)
 

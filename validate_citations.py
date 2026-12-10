@@ -40,7 +40,9 @@ def validate_citations(answer: str, retrieved_chunks: list[dict]) -> dict:
     }
 
 
-def strip_invalid_citations(answer: str, retrieved_chunks: list[dict]) -> str:
+def strip_invalid_citations(
+    answer: str, retrieved_chunks: list[dict], repo_id: str | None = None
+) -> str:
     """
     Remove any citation bracket that doesn't match a retrieved chunk,
     silently. The surrounding prose is left intact — only the bogus
@@ -54,9 +56,12 @@ def strip_invalid_citations(answer: str, retrieved_chunks: list[dict]) -> str:
     in the UI (e.g. visually distinct from cited claims), not something
     this function tries to solve.
     """
+    # With a repo_id, a chunk from any other repository (or with no repo_id)
+    # cannot back a citation: relative paths can be identical across repos.
     known = {
         (c["file_path"], c["start_line"], c["end_line"])
         for c in retrieved_chunks
+        if repo_id is None or c.get("repo_id") == repo_id
     }
 
     def _replace(match: re.Match) -> str:
