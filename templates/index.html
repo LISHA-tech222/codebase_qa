@@ -312,6 +312,8 @@
 
         <div class="section-title">AI Answer</div>
 
+        <div id="answerRepo"></div>
+
         <div id="answer" class="answer"></div>
 
         <div class="sources">
@@ -370,6 +372,14 @@ function rememberRepo(repoId) {
 
 function updateAskButton() {
     askBtn.disabled = asking || !repoSelect.value;
+    // Locked while a question is in flight, so the answer matches the selection.
+    repoSelect.disabled = asking;
+}
+
+
+// An answer belongs to one repository: never leave it up under another.
+function hideAnswer() {
+    document.getElementById("answerCard").style.display = "none";
 }
 
 
@@ -387,17 +397,22 @@ async function loadRepos(selectedId) {
         placeholder = "Could not load repositories - reload the page";
     }
 
+    const previous = repoSelect.value;
+    const wanted = asking ? previous : selectedId;
+
     repoSelect.replaceChildren(new Option(placeholder, ""));
     repos.forEach(repo => {
         repoSelect.add(new Option(`${repo.repo_id} (${repo.chunk_count} chunks)`, repo.repo_id));
     });
-    repoSelect.value = repos.some(repo => repo.repo_id === selectedId) ? selectedId : "";
+    repoSelect.value = repos.some(repo => repo.repo_id === wanted) ? wanted : "";
+    if (repoSelect.value !== previous) hideAnswer();
     updateAskButton();
 }
 
 
 repoSelect.addEventListener("change", () => {
     rememberRepo(repoSelect.value);
+    hideAnswer();
     updateAskButton();
 });
 
@@ -569,6 +584,8 @@ askBtn.addEventListener("click", async () => {
 
         }
 
+        document.getElementById("answerRepo").textContent = "Repository: " + data.repo_id;
+
         answer.textContent = data.answer || "No answer generated.";
 
         sources.innerHTML = "";
@@ -603,6 +620,7 @@ askBtn.addEventListener("click", async () => {
 
     } catch (error) {
 
+        document.getElementById("answerRepo").textContent = "";
         answer.textContent =
             error.message || "Something went wrong.";
 

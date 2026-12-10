@@ -920,7 +920,10 @@ Format: what broke → what I assumed was wrong → what was actually wrong → 
     → found while testing: `tests/conftest.py` loads `.env` with `override=True`,
       so running DB tests locally writes to (and deletes `test_repo` rows from)
       whatever `.env` points at. ~~Not changed~~ fixed, see #50
-    → rows ingested before this fix still hold temp paths; not yet deleted
+    → rows ingested before this fix held temp paths; ~~not yet deleted~~ deleted
+      2026-12-10: 305 rows, selected by the ids in a verified `pg_dump` backup, in
+      one transaction. All were identical to the backup first; 155 newer rows
+      stayed, and no other table changed
     → the LangGraph agent's citation check is unchanged (its search is already
       scoped by `repo_id`)
 
@@ -949,7 +952,24 @@ Format: what broke → what I assumed was wrong → what was actually wrong → 
     → `/ask` without a `repo_id` now returns 400 (was 422)
     → re-ingest now refreshes `created_at`, so `ingested_at` means last ingest
     → `/repos` is unauthenticated and lists old rows too, including the ones
-      holding local temp paths, until they are deleted
+      holding local temp paths, until they are deleted (done 2026-12-10, see #49)
+
+52. **Live page showed one repo selected and another repo's answer** (2026-12-10)
+    → dropdown on `codebase_qa`, answer and sources from `nlp-ml-pipeline`
+    → `/ask` itself was scoped: asking repo A about code only in repo B returned
+      only A's chunks, by the exact-name and semantic paths
+    → reproduced in headless Chrome on the page: the old answer stayed up after
+      changing the dropdown, and the dropdown could be changed while a question
+      was in flight; answers were not labelled with their repo. The `/ask` body
+      did carry the value selected at click time. (That this is what happened on
+      the live site is the likely explanation, not confirmed from live logs)
+    → also found: the final row fetch in `hybrid_search` did not filter by
+      `repo_id`, trusting the candidate queries. A forced leak reached the answer
+    → fixed: filter added to the final fetch; `/ask` returns `repo_id`; the page
+      labels the answer with it, hides the answer when the selection changes, and
+      locks the dropdown while asking
+    → test: `tests/test_ask_scoping_e2e.py` (HTTP `/ask` and the MCP tool). The
+      page behaviour was checked by hand in Chrome; there is no JavaScript test
 
 ## Design decision -- documentation update convention (README + master record)
 

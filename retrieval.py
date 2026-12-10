@@ -181,9 +181,11 @@ async def hybrid_search(query: str, query_embedding: list[float], repo_id: str |
         rows_result = await session.execute(
             text("""
                 SELECT id, file_path, symbol_name, symbol_type, start_line, end_line, docstring, content, repo_id
-                FROM chunks WHERE id = ANY(:ids)
+                FROM chunks
+                WHERE id = ANY(:ids)
+                  AND (CAST(:repo_id AS text) IS NULL OR repo_id = CAST(:repo_id AS text))
             """),
-            {"ids": merged_ids},
+            {"ids": merged_ids, "repo_id": repo_id},
         )
         rows = {row[0]: row for row in rows_result.fetchall()}
 

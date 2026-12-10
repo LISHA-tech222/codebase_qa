@@ -642,7 +642,7 @@ Lists every ingested repository, most recent first. The web page fills its repos
 
 ### `POST /ask`
 
-A missing or blank `repo_id` returns **400**.
+A missing or blank `repo_id` returns **400**. The response includes the `repo_id` it answered for.
 
 Request:
 

@@ -85,7 +85,11 @@ async def ask(req: AskRequest):
     )
 
     if not results:
-        return {"answer": "No relevant code found for that question.", "sources": []}
+        return {
+            "repo_id": req.repo_id,
+            "answer": "No relevant code found for that question.",
+            "sources": [],
+        }
 
     chunks = [
         {
@@ -103,6 +107,7 @@ async def ask(req: AskRequest):
         req.question, chunks, provider=req.provider, repo_id=req.repo_id
     )
     return {
+        "repo_id": req.repo_id,  # the page labels the answer with this
         "answer": answer,
         "sources": [f"{c['file_path']}:{c['start_line']}-{c['end_line']}" for c in chunks],
     }
