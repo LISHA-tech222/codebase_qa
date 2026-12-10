@@ -136,6 +136,8 @@ def _mcp_server_connection() -> dict:
         env["DATABASE_URL"] = os.environ["DATABASE_URL"]
     if "EMBEDDINGS_PROVIDER" in os.environ:
         env["EMBEDDINGS_PROVIDER"] = os.environ["EMBEDDINGS_PROVIDER"]
+    if "DOTENV_NO_OVERRIDE" in os.environ:  # set by the tests, see tests/conftest.py
+        env["DOTENV_NO_OVERRIDE"] = os.environ["DOTENV_NO_OVERRIDE"]
     return {
         "transport": "stdio",
         "command": sys.executable,

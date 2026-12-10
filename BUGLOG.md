@@ -919,10 +919,26 @@ Format: what broke → what I assumed was wrong → what was actually wrong → 
       tests pass against a disposable pgvector database
     → found while testing: `tests/conftest.py` loads `.env` with `override=True`,
       so running DB tests locally writes to (and deletes `test_repo` rows from)
-      whatever `.env` points at. Not changed
+      whatever `.env` points at. ~~Not changed~~ fixed, see #50
     → rows ingested before this fix still hold temp paths; not yet deleted
     → the LangGraph agent's citation check is unchanged (its search is already
       scoped by `repo_id`)
+
+50. **The test suite could write to the production database** (2026-12-10)
+    → `tests/conftest.py`, `db.py`, `checkpointer.py` and `alembic/env.py` all
+      called `load_dotenv(override=True)`, so `.env` replaced whatever database
+      the shell or the tests had chosen
+    → fixed: tests use only `TEST_DATABASE_URL` (shell or `.env`) and refuse to
+      start if it is missing, not on localhost/127.0.0.1/::1, or carries a
+      `host`/`hostaddr`/`service` query override (`tests/db_guard.py`). The three
+      modules skip the override when `DOTENV_NO_OVERRIDE` is set, which the tests
+      set and `graph.py` forwards to its MCP subprocess. App behaviour outside
+      tests is unchanged
+    → 56/56 tests pass against a local pgvector container with `.env` still
+      pointing at Neon; Neon's tables were identical before and after
+    → also 2026-12-10: a `pg_dump` of Neon was restored into a throwaway pg18
+      container and matched live (row counts and content checksums for all 6
+      tables, same 12 indexes). No rows have been deleted from Neon
 
 ## Design decision -- documentation update convention (README + master record)
 

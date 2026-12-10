@@ -1,18 +1,20 @@
 """
-Session-scoped: create a real 'codeqa_test' database (separate from the
-dev 'codeqa' db that has real ingested colorama data) and run our actual
-Alembic migration against it — same schema-creation path as production,
-not a hand-rolled CREATE TABLE that could drift from the real migration.
+The tests run only against the database in TEST_DATABASE_URL, which must be on
+this machine. They write and delete rows, so DATABASE_URL (which .env points at
+the production database) is never used: it is replaced with TEST_DATABASE_URL
+before any application module is imported. See tests/db_guard.py.
 
-Per-test: wrap each test in a transaction that's rolled back afterward,
-so tests don't leak data into each other regardless of order.
+The database needs the schema first (CI does this with `alembic upgrade head`):
+
+    DOTENV_NO_OVERRIDE=1 DATABASE_URL=$TEST_DATABASE_URL alembic upgrade head
+
+Some tests commit rows and clean up after themselves; the `db_conn` fixture
+rolls back whatever is left uncommitted.
 """
 
 import os
-import subprocess
 import psycopg2
 import pytest
-from dotenv import load_dotenv
 import pytest_asyncio
 import sys
 import asyncio
@@ -20,16 +22,18 @@ import asyncio
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
-TEST_DB = "codeqa_test"
-TEST_DB_URL = f"postgresql+psycopg2://codeqa_user:devpassword@localhost:5432/{TEST_DB}"
-TEST_DB_URL_PSYCOPG = f"dbname={TEST_DB} user=codeqa_user password=devpassword host=localhost"
-DEMO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from db_guard import UnsafeTestDatabase, use_test_database
+
+# At import time on purpose: db.py reads DATABASE_URL as soon as it is imported.
+try:
+    use_test_database()
+except UnsafeTestDatabase as e:
+    pytest.exit(str(e), returncode=4)
 
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_database():
-    load_dotenv(override=True)
-    os.environ["PSYCOPG_DB_URL"] = os.environ["DATABASE_URL"]
     yield
     # cleanup: remove any rows tests created, so they don't pollute real data
     conn = psycopg2.connect(os.environ["DATABASE_URL"])

@@ -35,7 +35,8 @@ from psycopg.rows import dict_row
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from dotenv import load_dotenv
-load_dotenv(override=True)
+# The test suite sets DOTENV_NO_OVERRIDE so .env cannot replace its database.
+load_dotenv(override=not os.environ.get("DOTENV_NO_OVERRIDE"))
 
 _pool: AsyncConnectionPool | None = None
 _checkpointer: AsyncPostgresSaver | None = None

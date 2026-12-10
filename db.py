@@ -15,7 +15,8 @@ from urllib.parse import urlparse, parse_qs, urlunparse
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
 from dotenv import load_dotenv
-load_dotenv(override=True)
+# The test suite sets DOTENV_NO_OVERRIDE so .env cannot replace its database.
+load_dotenv(override=not os.environ.get("DOTENV_NO_OVERRIDE"))
 
 _raw_url = os.environ["DATABASE_URL"]
 

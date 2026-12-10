@@ -662,6 +662,16 @@ Run:
 pytest tests/ -v
 ```
 
+**Changed 2026-12-10:** the tests need `TEST_DATABASE_URL`, pointing at a Postgres with pgvector **on this machine**, and refuse to run otherwise. They never use `DATABASE_URL`. A disposable one:
+
+```bash
+docker run -d --rm --name codeqa-test -e POSTGRES_USER=codeqa_user -e POSTGRES_PASSWORD=testpassword -e POSTGRES_DB=codeqa_test -p 127.0.0.1:55432:5432 pgvector/pgvector:pg16
+export TEST_DATABASE_URL=postgresql://codeqa_user:testpassword@127.0.0.1:55432/codeqa_test
+docker exec codeqa-test psql -U codeqa_user -d codeqa_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
+DOTENV_NO_OVERRIDE=1 DATABASE_URL=$TEST_DATABASE_URL alembic upgrade head
+EMBEDDINGS_PROVIDER=stub pytest tests/ -v
+```
+
 CI runs the tests against a separate PostgreSQL/pgvector service.
 
 The workflow:

@@ -8,7 +8,8 @@ from alembic import context
 from dotenv import load_dotenv
 import os
 
-load_dotenv(override=True)
+# The test suite sets DOTENV_NO_OVERRIDE so .env cannot replace its database.
+load_dotenv(override=not os.environ.get("DOTENV_NO_OVERRIDE"))
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

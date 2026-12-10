@@ -78,7 +78,7 @@ Two call sites exist and behave very differently — don't assume one implies th
 
 ## Running things
 
-**Tests** (from repo root, needs a real reachable Postgres with the `vector` extension available — `tests/conftest.py` creates/migrates `codeqa_test` and runs the actual Alembic revision, not a hand-rolled schema):
+**Tests** use only `TEST_DATABASE_URL`, which must be a local Postgres; they refuse to run otherwise and never use `DATABASE_URL` (setup in README, "Testing"). Run them (from repo root, needs a real reachable Postgres with the `vector` extension available — `tests/conftest.py` creates/migrates `codeqa_test` and runs the actual Alembic revision, not a hand-rolled schema):
 ```bash
 pytest tests/ -v
 pytest tests/test_retrieval.py -v                      # one file
