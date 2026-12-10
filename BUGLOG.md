@@ -881,6 +881,21 @@ Format: what broke → what I assumed was wrong → what was actually wrong → 
       `expected_chunk_ids` from real queried chunk boundaries, not hand-picked
       symbol-declaration lines, then re-run retrieval metrics.
 
+48. **Render free tier: `/ingest` failed with a 512 MB memory limit error** (2026-12-10)
+    → `embed_chunks()` called FastEmbed's `embed()` with its default `batch_size=256`;
+      ONNX memory grows with batch size times the longest sequence in the batch
+    → reproduced locally (Windows, real model, 145 chunks from this repo, whole app
+      imported first): peak working set 147 MB after imports, 267 MB after model
+      load, **615 MB** while embedding
+    → tried `batch_size=8` (480 MB, too close to the limit) and `batch_size=4`
+      (367 MB); both with `threads=1` and `enable_cpu_mem_arena=False`
+    → fixed in `embed.py`: `EMBED_BATCH_SIZE = 4`, `threads=1`, no CPU arena.
+      Re-measured through the real `embed_chunks()`: **368 MB** peak, similar
+      run time, vectors identical to the old settings on a 12-chunk sample
+    → **not yet verified on Render itself** (Linux numbers will differ). Not
+      addressed: `/ingest` still walks every `.py`/`.js` file in the clone, including
+      vendored folders, and has no file-size limit
+
 ## Design decision -- documentation update convention (README + master record)
 
 - **Superseded statements are struck through and annotated, never deleted.**

@@ -22,6 +22,12 @@ from embed_stub import stub_embed
 
 EMBEDDING_DIM = 384  # must match the migration's Vector(384) column
 
+# Memory limits for small hosts (Render's free tier is 512 MB). FastEmbed
+# defaults to batch_size=256, and ONNX memory grows with batch size times the
+# longest sequence in the batch, which pushed /ingest past the limit.
+# See BUGLOG.md before raising this.
+EMBED_BATCH_SIZE = 4
+
 _model = None
 _USE_STUB = os.environ.get("EMBEDDINGS_PROVIDER") == "stub"
 
@@ -31,7 +37,9 @@ def _get_model():
     global _model
 
     if _model is None:
-        _model = TextEmbedding()
+        # One thread and no CPU memory arena: the arena keeps its peak
+        # allocation for the life of the process.
+        _model = TextEmbedding(threads=1, enable_cpu_mem_arena=False)
 
     return _model
 
@@ -48,7 +56,7 @@ def embed_chunks(chunks: list[Chunk]) -> list[list[float]]:
     if _USE_STUB:
         return [stub_embed(t) for t in texts]
 
-    embeddings = list(_get_model().embed(texts))
+    embeddings = list(_get_model().embed(texts, batch_size=EMBED_BATCH_SIZE))
     return [e.tolist() for e in embeddings]
 
 

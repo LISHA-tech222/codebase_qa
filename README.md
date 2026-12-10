@@ -734,6 +734,8 @@ skipped: 0
 failed: 0
 ```
 
+**Memory limit on the 512 MB free tier (added 2026-12-10):** a later ingestion failed on Render with a memory limit error. Embedding used FastEmbed's default `batch_size=256`, which peaked at 615 MB in a local reproduction. `embed.py` now uses `batch_size=4`, one ONNX thread and no CPU memory arena, which peaked at 368 MB on the same 145 chunks. Measured on Windows; not yet verified on Render. See `BUGLOG.md` #48.
+
 ### RDS credentials setup defaulted to a paid option
 
 During AWS migration, "Managed in AWS Secrets Manager" was the pre-selected credentials method for RDS, which incurs an ongoing per-secret charge outside free tier.
@@ -863,7 +865,7 @@ The GitHub repository URL is passed to Git as an argument rather than being inte
 - **Synchronous ingestion architecture:** `/ingest` still holds the HTTP request open for the full clone + chunk + embed + insert pipeline, even though the individual DB/LLM calls inside it are now async — this is a request/response architecture limitation, not an I/O-blocking one. A background-job/status-endpoint design would address it separately.
 - **Module citations:** synthetic module chunks may have approximate line ranges. **Confirmed to matter in practice** (see [Evaluation Framework](#-evaluation-framework)): a golden-set eval's own hand-picked expected citations for single top-level statements couldn't match any real chunk boundary for exactly this reason.
 - **Citation UX:** invalid citation tags are removed, but the unsupported claim itself can remain.
-- **Repository size:** very large repositories may require incremental indexing or background jobs.
+- **Repository size:** very large repositories may require incremental indexing or background jobs. On a 512 MB host, embedding memory is now bounded by a small batch size (`BUGLOG.md` #48), but there is still no limit on file size or on vendored folders.
 - **Private repositories:** authenticated GitHub cloning is not implemented yet.
 - **Eval judge under-penalizes endpoint-existence hallucinations:** the custom faithfulness judge scored a real fabrication (the model describing a nonexistent `/agent` HTTP route) as a 0.9 "mislabeling" rather than a low-faithfulness failure — see [Evaluation Framework](#-evaluation-framework). Judge calibration on this failure mode is itself an open item, not just the underlying model behavior.
 
